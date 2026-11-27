@@ -8,6 +8,7 @@
 
 #include <cstdio>    // _snwprintf_s
 #include <cwchar>    // wcsrchr
+#include <cmath>     // std::round, std::abs
 
 Scene* scene; Input* input; Camera* camera;
 
@@ -147,6 +148,11 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 	// game, and would still leave the frame-tuned constants wrong.
 	constexpr double TICK_SECONDS = Constants::Engine::SECONDS_PER_TICK;
 
+	// How close a measured frame time must be to a whole number of ticks to be
+	// snapped onto it (see the main loop). 0.5 ms absorbs vblank/QPC jitter while
+	// staying far from the 120 Hz (8.3 ms) and 144 Hz (6.9 ms) frame times.
+	constexpr double FRAME_TIME_SNAP_TOLERANCE_SECONDS = 0.0005;
+
 	// Ceiling on catch-up work per iteration. After a long stall - a debugger
 	// breakpoint, a dragged window, a slow stage load - the elapsed time must be
 	// absorbed rather than replayed, or the game bursts forward through spawn
@@ -158,11 +164,16 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 	QueryPerformanceCounter(&previousCounter);
 	const bool hasClock = QueryPerformanceFrequency(&tickFrequency) && tickFrequency.QuadPart > 0;
 
-	// Primed with one step's worth so the first iteration updates before it draws,
-	// as the old loop did. Starting at zero would render the opening frame with
-	// the identity view matrix Init leaves behind, because the camera is only
-	// positioned inside a logic step - a visibly mis-framed first frame.
-	double tickAccumulator = TICK_SECONDS;
+	// Primed with one and a half steps. The whole step makes the first iteration
+	// update before it draws, as the old loop did: starting at zero would render
+	// the opening frame with the identity view matrix Init leaves behind, because
+	// the camera is only positioned inside a logic step. The extra half step is
+	// only a starting point: where the leftover settles is really decided by how
+	// long the first Present waits for vblank. The backlog reset below re-centres
+	// it on the same half step.
+	// What keeps a vsync-paced loop from stuttering is the snapping of the
+	// measured frame time further down, not this value.
+	double tickAccumulator = TICK_SECONDS * 1.5;
 
 	bool running = true;
 	while (running)
@@ -188,6 +199,26 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		previousCounter = currentCounter;
 
 		if (elapsedSeconds < 0.0) elapsedSeconds = 0.0;
+
+		// Snap a frame time that is within a hair of a whole number of ticks to
+		// exactly that number. Present(1) paces the loop to vblank, so on a 60 Hz
+		// display every iteration measures one tick give or take timer jitter;
+		// fed in raw, that jitter walks the accumulator's leftover across the
+		// step threshold whenever the leftover sits near it (which the first
+		// vblank wait, a backlog reset or a 59.94 Hz panel can all bring about),
+		// and the iteration that measured a hair short runs no step while the next
+		// runs two - a repeated frame followed by a skipped one. Snapped, the
+		// leftover stays put and every frame runs exactly one step. Faster panels
+		// (120 Hz's half tick, 144 Hz's 6.9 ms) never measure within the tolerance
+		// of a whole tick, so their frame times pass through unchanged.
+		{
+			const double wholeTicks = std::round(elapsedSeconds / TICK_SECONDS);
+			if (wholeTicks >= 1.0 &&
+				std::abs(elapsedSeconds - wholeTicks * TICK_SECONDS) < FRAME_TIME_SNAP_TOLERANCE_SECONDS)
+			{
+				elapsedSeconds = wholeTicks * TICK_SECONDS;
+			}
+		}
 
 		// Minimised or fully covered, as of the previous Present: pause the game
 		// outright. Skipping only the drawing is not an option here, because
@@ -258,8 +289,14 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		// is not a backlog but 6.7 ms of real elapsed time. Zeroing on ticksRun
 		// alone discarded that, so on a machine where five steps per iteration
 		// is the norm the game ran steadily slow.
+		//
+		// Reset to half a step, not zero. With the frame-time snapping above, a
+		// leftover of exactly zero sits on the step threshold, so after every
+		// long stall (each stage load is one) a vsync frame measured just outside
+		// the snap tolerance would run no step and the next would run two. Half a
+		// step keeps the same one-step-per-frame cadence with the most margin.
 		if (ticksRun == MAX_TICKS_PER_ITERATION && tickAccumulator >= TICK_SECONDS)
-			tickAccumulator = 0.0;
+			tickAccumulator = TICK_SECONDS * 0.5;
 
 		// Present every iteration even when no step ran. On a display faster than
 		// 60 Hz that redraws an unchanged frame, which is what showing a 60 Hz

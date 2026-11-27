@@ -35,6 +35,8 @@ public:
 	void GoDead();
 	bool IsShootable() const;
 	void SetShootable(bool shootable);
+	ULONGLONG GetLastFireTime() const;
+	void SetLastFireTime(ULONGLONG lastFireTime);
 	void Fire() override;
 	CollidableEntity* AsCollidable() override;
 	void StaticResolveNoCollision() override;
@@ -52,6 +54,9 @@ public:
 protected:
 
 	bool _shootable;
+	// GetTickCount64 of the last shot, kept on the soldier rather than in the
+	// shoot/lay-down states so it survives switching between them.
+	ULONGLONG _lastFireTime;
 	SoldierState* _state;
 	SoldierState* _updateState;
 	SoldierState* _handleInputState;
@@ -144,8 +149,6 @@ public:
 	float GetGunMountOffsetRatio() const override;
 	bool IsShooting() const override;
 
-protected:
-	ULONGLONG _lastFireTime;
 };
 
 class SoldierLayDownState : public SoldierState
@@ -166,8 +169,6 @@ public:
 	float GetGunMountOffsetRatio() const override;
 	bool IsLayingDown() const override;
 
-protected:
-	ULONGLONG _lastFireTime;
 };
 
 class SoldierDieState : public SoldierState

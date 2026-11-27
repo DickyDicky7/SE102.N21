@@ -16,8 +16,12 @@ cbuffer PostProcessConstants : register(b0)
     float frameCount;
     float2 canvasSize;
     float2 texelSize;
-    float2 padding;
-    float4 mousePosition;
+    // Sine phases wrapped to [0, 2pi) on the CPU in double precision, so the
+    // rolling bars and scanlines stay smooth however long the game runs.
+    // time itself wraps every 60 s (a multiple of DURATION): see GraphicsHelper.
+    float2 rollPhase;   // x: 3.2 * seconds, y: 2 * seconds
+    float  scanPhase;   // 4 * seconds
+    float3 padding;
 };
 
 #define LUT
@@ -147,8 +151,8 @@ float4 main(PS_INPUT input) : SV_TARGET
 
 #ifdef ANALOG
     displayNoise += 1.0f;
-    distortion += smoothstep(0.999f, 1.0f, sin((uv.y + t * 1.6f) * 2.0f)) * 0.02f;
-    distortion -= smoothstep(0.999f, 1.0f, sin((uv.y + t) * 2.0f)) * 0.02f;
+    distortion += smoothstep(0.999f, 1.0f, sin(uv.y * 2.0f + rollPhase.x)) * 0.02f;
+    distortion -= smoothstep(0.999f, 1.0f, sin(uv.y * 2.0f + rollPhase.y)) * 0.02f;
     st = uv + float2(distortion, 0.0f);
     col.r += tex0.Sample(sampler0, st + eps + distortion).r;
     col.g += tex0.Sample(sampler0, st).g;
@@ -220,7 +224,7 @@ float4 main(PS_INPUT input) : SV_TARGET
 
     displayNoise = clamp(displayNoise, 0.0f, 1.0f);
     col += (0.15f + 0.65f * glitchAmount) * hash33(float3(input.Tex * canvasSize, mod(frameCount, 1000.0f))).r * displayNoise;
-    col -= (0.25f + 0.75f * glitchAmount) * sin(4.0f * t + uv.y * canvasSize.y * 1.750f) * displayNoise;
+    col -= (0.25f + 0.75f * glitchAmount) * sin(scanPhase + uv.y * canvasSize.y * 1.750f) * displayNoise;
 
 #ifdef CRT
     float vig = 8.0f * uv.x * uv.y * (1.0f - uv.x) * (1.0f - uv.y);

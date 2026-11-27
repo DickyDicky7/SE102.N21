@@ -40,7 +40,7 @@ BulletState* BulletMState::HandleInput(Bullet& bullet, Input& input)
 
 void BulletMState::SpawnTrail(const Bullet& bullet) const
 {
-	BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetY(), -bullet.GetVX() * Constants::Particles::TRAIL_DRAG_RATIO_M, -bullet.GetVY() * Constants::Particles::TRAIL_DRAG_RATIO_M, Constants::Particles::TRAIL_SIZE_M, Constants::Particles::TRAIL_LIFE_M, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_M));
+	BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetCentreY(), -bullet.GetVX() * Constants::Particles::TRAIL_DRAG_RATIO_M, -bullet.GetVY() * Constants::Particles::TRAIL_DRAG_RATIO_M, Constants::Particles::TRAIL_SIZE_M, Constants::Particles::TRAIL_LIFE_M, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_M));
 }
 
 DirectX::XMFLOAT4 BulletMState::GetExplodeColor() const

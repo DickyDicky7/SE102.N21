@@ -27,10 +27,10 @@ Stage:: Stage() : _hasDone(false), _hasUpdated(false), _checkPoint(nullptr), _ma
 
 Stage::~Stage()
 {
-	// The three trees are only built by Load(); a stage destroyed before that
-	// runs - a map that fails to parse, a construction that is abandoned - still
-	// gets here, and these were unconditional dereferences of the NULLs the
-	// constructor left.
+	// The three trees are only built by Load() (even for a map that fails to
+	// parse); a stage destroyed before that runs - a construction that is
+	// abandoned - still gets here, and these were unconditional dereferences of
+	// the NULLs the constructor left.
 	if (this->_entities)           this->_entities->Clean();
 	if (this->_backgroundTerrains) this->_backgroundTerrains->Clean();
 	if (this->_foregroundTerrains) this->_foregroundTerrains->Clean();
@@ -49,7 +49,16 @@ void Stage::Update()
 	if (this->_hasDone)
 		return;
 
+	const bool billWasParked = this->_bill->GetY() == +std::numeric_limits<float>::infinity();
 	this->SetRevivalPoint();
+	// BillBeginState parks Bill at +infinity and the tree was refit with that
+	// box at the end of the last step. SetRevivalPoint has just moved him back on
+	// screen; refit now, or the camera query below misses him and his first
+	// respawn step (and any queued transition) is skipped.
+	if (billWasParked && this->_bill->GetY() != +std::numeric_limits<float>::infinity())
+	{
+		QuadTreeNode::Update(this->_entities, this->_entitiesResult);
+	}
 
 
 	auto& bullets = HasWeapons::GetBullets();
@@ -373,9 +382,26 @@ void Stage::Load()
 	tson::Tileson tileson;
 	std::unique_ptr<tson::Map> map = tileson.parse(fs::path(this->_mapFilePath));
 
-	tson::Layer* backgroundTerrainsLayer = map.get()->getLayer("BackgroundLayer");
-	tson::Layer* foregroundTerrainsLayer = map.get()->getLayer("ForegroundLayer");
-	tson::Layer*           entitiesLayer = map.get()->getLayer("ObjectLayer");
+	const bool mapIsValid = map && map->getStatus() == tson::ParseStatus::OK && !map->getTilesets().empty();
+	tson::Layer* backgroundTerrainsLayer = mapIsValid ? map->getLayer("BackgroundLayer") : nullptr;
+	tson::Layer* foregroundTerrainsLayer = mapIsValid ? map->getLayer("ForegroundLayer") : nullptr;
+	tson::Layer*           entitiesLayer = mapIsValid ? map->getLayer("ObjectLayer")     : nullptr;
+
+	// A missing or malformed map still leaves an empty but complete stage - the
+	// trees, the camera and Bill - since Update, Render, the scene states and the
+	// game loop all dereference them without checking.
+	if (!backgroundTerrainsLayer || !foregroundTerrainsLayer || !entitiesLayer)
+	{
+		OutputDebugStringA(("Stage::Load: '" + this->_mapFilePath + "' failed to parse or lacks a tileset or one of its layers - loading an empty stage\n").c_str());
+		this->_entities            = QuadTreeNode::New(0.0f, 0.0f, 0.0f, 0.0f);
+		this->_backgroundTerrains  = QuadTreeNode::New(0.0f, 0.0f, 0.0f, 0.0f);
+		this->_foregroundTerrains  = QuadTreeNode::New(0.0f, 0.0f, 0.0f, 0.0f);
+		if (!this->_camera) this->_camera = new Camera(new S());
+		if (!this->_bill)   this->_bill = new Bill();
+		this->_entities->Insert(this->_bill);
+		return;
+	}
+
 	tson::Tileset& tileset = map.get()->getTilesets()[0];
 	auto& tileSize = map.get()->getTileSize();
 	auto&  mapSize = map.get()->getSize();

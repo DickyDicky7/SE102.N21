@@ -90,14 +90,22 @@ Bullet* Bullet::CreateBulletExplosion() const
 	else
 		explosion->SetX(this->GetX() + 0.0f);
 
+	// A vertically moving bullet bursts at its leading edge, where the explosion
+	// is placed. A horizontal one's explosion sits at its bottom edge (as in the
+	// original game), but its glow and trail run along the hitbox centre
+	// (GetCentreY), so the sparks are lifted onto that line.
+	float sparkOffsetY = 0.0f;
 	if (this->GetVY() < 0.0f)
 		explosion->SetY(this->GetB() - Constants::Weapons::BULLET_EXPLOSION_OFFSET);
 	else if (this->GetVY() > 0.0f)
 		explosion->SetY(this->GetT() + Constants::Weapons::BULLET_EXPLOSION_OFFSET);
 	else
+	{
 		explosion->SetY(this->GetY() + 0.0f);
+		sparkOffsetY = this->GetCentreY() - this->GetY();
+	}
 
-	explosion->SetState(new BulletExplodeState(explodeColor));
+	explosion->SetState(new BulletExplodeState(explodeColor, sparkOffsetY));
 	return explosion;
 }
 
@@ -135,7 +143,12 @@ void Bullet::Render()
 	}
 
 	auto config = this->_state ? this->_state->GetParticleConfig() : BulletParticleConfig{};
-	GraphicsHelper::DrawParticle(D3DXVECTOR3(this->GetX(), this->GetY(), 0.0f), config.coreSize, config.coreColor);
+	GraphicsHelper::DrawParticle(D3DXVECTOR3(this->GetX(), this->GetCentreY(), 0.0f), config.coreSize, config.coreColor);
+}
+
+float Bullet::GetCentreY() const
+{
+	return this->_position.y + this->_h * 0.5f;
 }
 
 void Bullet::SetAnimation(const ANIMATION_ID& animationId, D3DXVECTOR3 position, DIRECTION movingDirection, float angle)

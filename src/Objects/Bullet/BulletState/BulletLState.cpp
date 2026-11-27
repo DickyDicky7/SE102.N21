@@ -57,7 +57,7 @@ BulletState* BulletLState::HandleInput(Bullet& bullet, Input& input)
 void BulletLState::SpawnTrail(const Bullet& bullet) const
 {
 	float startX = bullet.GetX() - bullet.GetVX();
-	float startY = bullet.GetY() - bullet.GetVY();
+	float startY = bullet.GetCentreY() - bullet.GetVY();
 	for (int i = 0; i < Constants::Particles::TRAIL_L_SEGMENT_COUNT; ++i)
 	{
 		float t = static_cast<float>(i) / Constants::Particles::TRAIL_L_SEGMENT_DIVISOR;

@@ -35,6 +35,11 @@ public:
 	bool IsFake () const;
 	bool IsEnemyBullet() const;
 
+	// Vertical centre of the hitbox. A bullet's position is its bottom-centre
+	// (the hitbox spans y .. y + h); glows and trails are drawn centred, so they
+	// must be emitted from here to sit over what can actually hit.
+	float GetCentreY() const;
+
 	Bullet(            );
 	Bullet(BulletState* state);
 	virtual ~Bullet();
@@ -327,7 +332,11 @@ class BulletExplodeState : public BulletState
 
 public:
 
-	BulletExplodeState(DirectX::XMFLOAT4 color = GraphicsHelper::ToXMFloat4(Constants::Particles::EXPLODE_COLOUR_DEFAULT));
+	// sparkOffsetY: height above the explosion's position that the spark burst
+	// is emitted from. The explosion is placed as in the original game, while a
+	// horizontally moving bullet's glow and trail run along its hitbox centre;
+	// the offset puts the burst on that same line.
+	BulletExplodeState(DirectX::XMFLOAT4 color = GraphicsHelper::ToXMFloat4(Constants::Particles::EXPLODE_COLOUR_DEFAULT), float sparkOffsetY = 0.0f);
 	virtual ~BulletExplodeState();
 
 	virtual void Exit(Bullet& bullet) override;
@@ -341,6 +350,7 @@ public:
 
 protected:
 	DirectX::XMFLOAT4 _explodeColor;
+	float _sparkOffsetY;
 
 };
 

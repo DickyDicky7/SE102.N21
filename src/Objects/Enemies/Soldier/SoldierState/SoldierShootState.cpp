@@ -1,6 +1,6 @@
 #include "Soldier.h"
 
-SoldierShootState::SoldierShootState() : SoldierState(), _lastFireTime(0)
+SoldierShootState::SoldierShootState() : SoldierState()
 {
 }
 
@@ -14,8 +14,16 @@ void SoldierShootState::Exit(Soldier& soldier)
 
 void SoldierShootState::Enter(Soldier& soldier)
 {
-	soldier.Fire();
-	this->_lastFireTime = GetTickCount64();
+	// Fire on entry only if the firing interval since the soldier's last shot
+	// has passed, mirroring SoldierLayDownState: a soldier that just fired while
+	// prone and stands up (target stepped past DETECT_DISTANCE) must not fire a
+	// second shot at once. One that has not fired recently still shoots on entry.
+	const ULONGLONG now = GetTickCount64();
+	if (now - soldier.GetLastFireTime() >= soldier.GetFiringRate())
+	{
+		soldier.Fire();
+		soldier.SetLastFireTime(now);
+	}
 	soldier.SetVX(+Constants::Enemies::Soldier::PARK_VELOCITY);
 	soldier.SetAX(+Constants::Enemies::Soldier::PARK_ACCELERATION);
 	soldier.SetVY(+Constants::Enemies::Soldier::PARK_VELOCITY);
@@ -30,10 +38,10 @@ void SoldierShootState::Render(Soldier& soldier)
 SoldierState* SoldierShootState::Update(Soldier& soldier)
 {
 	ULONGLONG now = GetTickCount64();
-	if (now - this->_lastFireTime >= soldier.GetFiringRate())
+	if (now - soldier.GetLastFireTime() >= soldier.GetFiringRate())
 	{
 		soldier.Fire();
-		this->_lastFireTime = now;
+		soldier.SetLastFireTime(now);
 	}
 	return nullptr;
 }

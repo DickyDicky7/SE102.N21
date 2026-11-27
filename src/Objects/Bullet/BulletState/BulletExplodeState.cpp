@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 
-BulletExplodeState::BulletExplodeState(DirectX::XMFLOAT4 color) : BulletState(), _explodeColor(color)
+BulletExplodeState::BulletExplodeState(DirectX::XMFLOAT4 color, float sparkOffsetY) : BulletState(), _explodeColor(color), _sparkOffsetY(sparkOffsetY)
 {
 	this->_time = Constants::Weapons::BULLET_EXPLODE_DURATION_FRAMES;
 }
@@ -28,7 +28,7 @@ void BulletExplodeState::Enter(Bullet& bullet)
 		float life = Constants::Particles::EXPLODE_LIFE_BASE + ((rand() % Constants::Particles::RANDOM_PERCENT_MODULO) / Constants::Particles::EXPLODE_LIFE_JITTER_DIVISOR);
 		float size = Constants::Particles::EXPLODE_SIZE_BASE + (rand() % Constants::Particles::EXPLODE_SIZE_JITTER_MODULO);
 
-		BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetY(), vx, vy, size, life, this->_explodeColor);
+		BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetY() + this->_sparkOffsetY, vx, vy, size, life, this->_explodeColor);
 	}
 }
 

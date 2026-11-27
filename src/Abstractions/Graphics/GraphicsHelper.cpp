@@ -11,6 +11,7 @@
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <vector>
@@ -80,9 +81,14 @@ namespace
 		float frameCount;
 		float canvasSize[2];
 		float texelSize[2];
-		float padding[2];
-		float mousePosition[4];
+		// Phases of the shader's sine terms, wrapped to [0, 2pi) on the CPU in
+		// double precision (see Begin): x for sin(2y + 3.2t), y for sin(2y + 2t).
+		float rollPhase[2];
+		float scanPhase;     // sin(4t + ...) scanline term, wrapped to [0, 2pi)
+		float padding[3];    // keeps the buffer a multiple of 16 bytes (48)
 	};
+	static_assert(sizeof(PostProcessConstants) == 48,
+	              "must match the PostProcessConstants cbuffer in PostProcessPS.hlsl");
 
 	// --- Pipeline objects -------------------------------------------------
 	ComPtr<ID3D11RenderTargetView> g_renderTargetView;
@@ -98,7 +104,26 @@ namespace
 
 	D3D11_VIEWPORT                    g_letterboxViewport = {};
 
+	// The post-process time inputs. The shader works in 32-bit floats, so
+	// feeding it raw seconds since start loses precision as the session goes on:
+	// after an hour t * 500 (a noise coordinate) is already ~1.8e6, where a float
+	// steps in 0.125s, and past ~9 hours it only holds whole numbers, coarsening
+	// the grain and glitch. So the elapsed time is kept in double here and only
+	// small, wrapped values reach the shader:
+	//  - g_postProcessTime wraps every POST_PROCESS_TIME_WRAP_SECONDS. It drives
+	//    the noise (whose input already decorrelates every frame, so the wrap is
+	//    invisible) and mod(t, DURATION), which stays continuous because the wrap
+	//    period is a whole multiple of the shader's DURATION (5 s).
+	//  - the sine phases are wrapped to [0, 2pi) individually, which is exact and
+	//    keeps the rolling bars and scanlines continuous forever.
+	constexpr double                  POST_PROCESS_TIME_WRAP_SECONDS = 60.0;
+	constexpr double                  POST_PROCESS_SHADER_DURATION_SECONDS = 5.0; // DURATION in PostProcessPS.hlsl
+	static_assert(static_cast<long long>(POST_PROCESS_TIME_WRAP_SECONDS / POST_PROCESS_SHADER_DURATION_SECONDS)
+	              * POST_PROCESS_SHADER_DURATION_SECONDS == POST_PROCESS_TIME_WRAP_SECONDS,
+	              "the time wrap must be a whole multiple of the shader's DURATION");
 	float                             g_postProcessTime = 0.0f;
+	float                             g_postProcessRollPhase[2] = { 0.0f, 0.0f };
+	float                             g_postProcessScanPhase = 0.0f;
 	float                             g_postProcessFrameCount = 0.0f;
 	LARGE_INTEGER                     g_timeStart = {};
 	LARGE_INTEGER                     g_timeFrequency = {};
@@ -736,10 +761,20 @@ bool GraphicsHelper::Init(HWND hWnd, UINT clientWidth, UINT clientHeight)
 	hr = device->CreateBuffer(&constBufDesc, nullptr, &g_postProcessConstantBuffer);
 	if (!Check(hr, L"CreateBuffer(post process constants) failed")) return false;
 
-	// Load LUT texture for post-processing from Textures directory
-	TEXTURE lutTexture = CreateTexture(L"Resources\\Textures\\vividmemory8-1x.png");
-	if (!lutTexture.srv)
-		lutTexture = CreateTexture(PathNextToExecutable(L"Resources\\Textures\\vividmemory8-1x.png").c_str());
+	// Load LUT texture for post-processing from Textures directory. The LUT is
+	// optional - without it the shader skips palette matching - so a missing file
+	// is checked for up front: CreateTexture reports failures in a message box,
+	// which would spend the capped dialog budget on a harmless condition.
+	constexpr LPCWSTR lutPath = L"Resources\\Textures\\vividmemory8-1x.png";
+	TEXTURE lutTexture = {};
+	if (GetFileAttributesW(lutPath) != INVALID_FILE_ATTRIBUTES)
+		lutTexture = CreateTexture(lutPath);
+	else
+	{
+		const std::wstring lutPathNextToExe = PathNextToExecutable(lutPath);
+		if (GetFileAttributesW(lutPathNextToExe.c_str()) != INVALID_FILE_ATTRIBUTES)
+			lutTexture = CreateTexture(lutPathNextToExe.c_str());
+	}
 
 	if (lutTexture.srv)
 	{
@@ -951,7 +986,12 @@ void GraphicsHelper::Begin(void)
 	{
 		LARGE_INTEGER current = {};
 		QueryPerformanceCounter(&current);
-		g_postProcessTime = static_cast<float>(current.QuadPart - g_timeStart.QuadPart) / static_cast<float>(g_timeFrequency.QuadPart);
+		const double seconds = static_cast<double>(current.QuadPart - g_timeStart.QuadPart) / static_cast<double>(g_timeFrequency.QuadPart);
+		constexpr double turn = 2.0 * std::numbers::pi;
+		g_postProcessTime         = static_cast<float>(std::fmod(seconds, POST_PROCESS_TIME_WRAP_SECONDS));
+		g_postProcessRollPhase[0] = static_cast<float>(std::fmod(3.2 * seconds, turn));
+		g_postProcessRollPhase[1] = static_cast<float>(std::fmod(2.0 * seconds, turn));
+		g_postProcessScanPhase    = static_cast<float>(std::fmod(4.0 * seconds, turn));
 	}
 	// The shader only reads this as mod(frameCount, 1000); wrapping here keeps
 	// the float exact, where an unbounded count stops incrementing at 2^24.
@@ -1031,12 +1071,12 @@ void GraphicsHelper::End(void)
 			constants.canvasSize[1]    = static_cast<float>(DESIGN_HEIGHT);
 			constants.texelSize[0]     = 1.0f / static_cast<float>(DESIGN_WIDTH);
 			constants.texelSize[1]     = 1.0f / static_cast<float>(DESIGN_HEIGHT);
+			constants.rollPhase[0]     = g_postProcessRollPhase[0];
+			constants.rollPhase[1]     = g_postProcessRollPhase[1];
+			constants.scanPhase        = g_postProcessScanPhase;
 			constants.padding[0]       = 0.0f;
 			constants.padding[1]       = 0.0f;
-			constants.mousePosition[0] = 0.0f;
-			constants.mousePosition[1] = 0.0f;
-			constants.mousePosition[2] = 0.0f;
-			constants.mousePosition[3] = 0.0f;
+			constants.padding[2]       = 0.0f;
 			std::memcpy(mapped.pData, &constants, sizeof(constants));
 			context->Unmap(g_postProcessConstantBuffer.Get(), 0);
 		}

@@ -21,6 +21,7 @@ Soldier::Soldier() : Entity(), HasTextures(), HasSprites(), HasAnimations(), Col
 	this->_state = new SoldierRunState();
 
 	this->_shootable = false;
+	this->_lastFireTime = 0;
 	this->_firingRate = Constants::Enemies::Soldier::FIRING_RATE_MILLISECONDS;
 	CollidableEntity::_self = this;
 
@@ -498,6 +499,16 @@ bool Soldier::IsShootable() const
 void Soldier::SetShootable(bool shootable)
 {
 	this->_shootable = shootable;
+}
+
+ULONGLONG Soldier::GetLastFireTime() const
+{
+	return this->_lastFireTime;
+}
+
+void Soldier::SetLastFireTime(ULONGLONG lastFireTime)
+{
+	this->_lastFireTime = lastFireTime;
 }
 
 CollidableEntity* Soldier::AsCollidable()

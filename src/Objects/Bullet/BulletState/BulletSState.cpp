@@ -47,7 +47,7 @@ const std::vector<float> BulletSState::spreadDegrees{
 
 void BulletSState::SpawnTrail(const Bullet& bullet) const
 {
-	BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetY(), -bullet.GetVX() * Constants::Particles::TRAIL_DRAG_RATIO_S, -bullet.GetVY() * Constants::Particles::TRAIL_DRAG_RATIO_S, Constants::Particles::TRAIL_SIZE_S, Constants::Particles::TRAIL_LIFE_S, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_S));
+	BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetCentreY(), -bullet.GetVX() * Constants::Particles::TRAIL_DRAG_RATIO_S, -bullet.GetVY() * Constants::Particles::TRAIL_DRAG_RATIO_S, Constants::Particles::TRAIL_SIZE_S, Constants::Particles::TRAIL_LIFE_S, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_S));
 }
 
 DirectX::XMFLOAT4 BulletSState::GetExplodeColor() const

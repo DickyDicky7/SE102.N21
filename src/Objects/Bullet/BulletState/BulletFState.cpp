@@ -79,8 +79,8 @@ void BulletFState::SpawnTrail(const Bullet& bullet) const
 {
 	float pvx = -bullet.GetVX() * Constants::Particles::TRAIL_DRAG_RATIO + ((rand() % Constants::Particles::RANDOM_PERCENT_MODULO) - Constants::Particles::RANDOM_PERCENT_HALF) / Constants::Particles::TRAIL_F_JITTER_DIVISOR;
 	float pvy = -bullet.GetVY() * Constants::Particles::TRAIL_DRAG_RATIO + ((rand() % Constants::Particles::RANDOM_PERCENT_MODULO) - Constants::Particles::RANDOM_PERCENT_HALF) / Constants::Particles::TRAIL_F_JITTER_DIVISOR;
-	BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetY(), pvx, pvy, Constants::Particles::TRAIL_SIZE_F_CORE, Constants::Particles::TRAIL_LIFE_F_CORE, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_F_CORE));
-	BulletParticleSystem::AddParticle(bullet.GetX() + ((rand() % Constants::Particles::TRAIL_F_POSITION_JITTER_MODULO) - Constants::Particles::TRAIL_F_POSITION_JITTER_HALF), bullet.GetY() + ((rand() % Constants::Particles::TRAIL_F_POSITION_JITTER_MODULO) - Constants::Particles::TRAIL_F_POSITION_JITTER_HALF), pvx, pvy, Constants::Particles::TRAIL_SIZE_F_SPARK, Constants::Particles::TRAIL_LIFE_F_SPARK, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_F_SPARK));
+	BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetCentreY(), pvx, pvy, Constants::Particles::TRAIL_SIZE_F_CORE, Constants::Particles::TRAIL_LIFE_F_CORE, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_F_CORE));
+	BulletParticleSystem::AddParticle(bullet.GetX() + ((rand() % Constants::Particles::TRAIL_F_POSITION_JITTER_MODULO) - Constants::Particles::TRAIL_F_POSITION_JITTER_HALF), bullet.GetCentreY() + ((rand() % Constants::Particles::TRAIL_F_POSITION_JITTER_MODULO) - Constants::Particles::TRAIL_F_POSITION_JITTER_HALF), pvx, pvy, Constants::Particles::TRAIL_SIZE_F_SPARK, Constants::Particles::TRAIL_LIFE_F_SPARK, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_F_SPARK));
 }
 
 DirectX::XMFLOAT4 BulletFState::GetExplodeColor() const

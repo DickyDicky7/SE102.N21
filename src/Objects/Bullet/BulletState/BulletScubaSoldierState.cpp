@@ -59,7 +59,7 @@ BulletState* BulletScubaSoldierState::HandleInput(Bullet& bullet, Input& input)
 
 void BulletScubaSoldierState::SpawnTrail(const Bullet& bullet) const
 {
-	BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetY(), -bullet.GetVX() * Constants::Particles::TRAIL_DRAG_RATIO, -bullet.GetVY() * Constants::Particles::TRAIL_DRAG_RATIO, Constants::Particles::TRAIL_SIZE_ENEMY, Constants::Particles::TRAIL_LIFE_ENEMY, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_ENEMY));
+	BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetCentreY(), -bullet.GetVX() * Constants::Particles::TRAIL_DRAG_RATIO, -bullet.GetVY() * Constants::Particles::TRAIL_DRAG_RATIO, Constants::Particles::TRAIL_SIZE_ENEMY, Constants::Particles::TRAIL_LIFE_ENEMY, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_ENEMY));
 }
 
 void BulletScubaSoldierState::SpawnBullets(float x, float y, float angle, float vx, float vy, float ax, float ay, DIRECTION movingDirection, std::vector<Bullet*>& bullets) const

@@ -1,6 +1,9 @@
 #include "GunBossStage1.h"
 
-GunBossStage1NormalState::GunBossStage1NormalState() : GunBossStage1NormalState(GetTickCount64())
+// 0, not GetTickCount64(): GunBossStage1::Update creates the first state lazily
+// through this constructor, and a zero timestamp means the interval has already
+// elapsed, so the gun acts on its first update as in the original game.
+GunBossStage1NormalState::GunBossStage1NormalState() : GunBossStage1NormalState(0ULL)
 {
 
 }

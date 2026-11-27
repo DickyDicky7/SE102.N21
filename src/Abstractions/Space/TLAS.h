@@ -6,6 +6,7 @@
 #include <vector>
 #include <unordered_map>
 #include <functional>
+#include <cassert>
 
 class Entity;
 class Camera;
@@ -53,8 +54,13 @@ namespace Space
 
 			if (this->_isDirty)
 			{
+				// Build compacts _instances, so it must not run from a callback of a query still walking them.
+				assert(!this->_isQuerying);
 				const_cast<TLAS*>(this)->Build();
 			}
+
+			const bool wasQuerying = this->_isQuerying;
+			this->_isQuerying = true;
 
 			this->_bvh.Query(queryBox, [&](Entity* /*entity*/, size_t instanceIdx) {
 				if (instanceIdx < this->_instances.size())
@@ -66,6 +72,7 @@ namespace Space
 					}
 				}
 			});
+			this->_isQuerying = wasQuerying;
 		}
 
 		// Camera Frustum / Viewport Culling Query
@@ -91,5 +98,6 @@ namespace Space
 		BVH _bvh;
 		AABB _bounds;
 		bool _isDirty = true;
+		mutable bool _isQuerying = false;
 	};
 }

@@ -1,6 +1,6 @@
 #include "Soldier.h"
 
-SoldierLayDownState::SoldierLayDownState() : SoldierState(), _lastFireTime(0)
+SoldierLayDownState::SoldierLayDownState() : SoldierState()
 {
 }
 
@@ -14,11 +14,12 @@ void SoldierLayDownState::Exit(Soldier& soldier)
 
 void SoldierLayDownState::Enter(Soldier& soldier)
 {
-	// Unlike SoldierShootState, lying down does not fire on entry: the first shot
-	// waits one firing interval.  Starting from 0 instead fired on the very first
-	// Update, a second shot right after the one SoldierShootState::Enter fired
-	// when the soldier went straight from shooting to lying down.
-	this->_lastFireTime = GetTickCount64();
+	// Lying down does not fire on entry; Update fires once the firing interval
+	// since the soldier's last shot has passed.  That timestamp lives on the
+	// Soldier, so one that has not fired within the interval (e.g. coming from a
+	// run) shoots on the first Update, while one coming straight from
+	// SoldierShootState - whose Enter just fired - waits out the interval
+	// instead of firing a second shot at once.
 	soldier.SetVX(+Constants::Enemies::Soldier::PARK_VELOCITY);
 	soldier.SetAX(+Constants::Enemies::Soldier::PARK_ACCELERATION);
 	soldier.SetVY(+Constants::Enemies::Soldier::PARK_VELOCITY);
@@ -33,10 +34,10 @@ void SoldierLayDownState::Render(Soldier& soldier)
 SoldierState* SoldierLayDownState::Update(Soldier& soldier)
 {
 	ULONGLONG now = GetTickCount64();
-	if (now - this->_lastFireTime > soldier.GetFiringRate())
+	if (now - soldier.GetLastFireTime() > soldier.GetFiringRate())
 	{
 		soldier.Fire();
-		this->_lastFireTime = now;
+		soldier.SetLastFireTime(now);
 	}
 	return nullptr;
 }

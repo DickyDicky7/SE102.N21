@@ -42,7 +42,7 @@ void BulletRState::SpawnTrail(const Bullet& bullet) const
 {
 	float vx_offset = (((rand() % Constants::Particles::RANDOM_PERCENT_MODULO) - Constants::Particles::RANDOM_PERCENT_HALF) / Constants::Particles::TRAIL_R_JITTER_DIVISOR) * Constants::Particles::TRAIL_R_JITTER_SCALE;
 	float vy_offset = (((rand() % Constants::Particles::RANDOM_PERCENT_MODULO) - Constants::Particles::RANDOM_PERCENT_HALF) / Constants::Particles::TRAIL_R_JITTER_DIVISOR) * Constants::Particles::TRAIL_R_JITTER_SCALE;
-	BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetY(), -bullet.GetVX() * Constants::Particles::TRAIL_DRAG_RATIO + vx_offset, -bullet.GetVY() * Constants::Particles::TRAIL_DRAG_RATIO + vy_offset, Constants::Particles::TRAIL_SIZE_R, Constants::Particles::TRAIL_LIFE_R, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_R));
+	BulletParticleSystem::AddParticle(bullet.GetX(), bullet.GetCentreY(), -bullet.GetVX() * Constants::Particles::TRAIL_DRAG_RATIO + vx_offset, -bullet.GetVY() * Constants::Particles::TRAIL_DRAG_RATIO + vy_offset, Constants::Particles::TRAIL_SIZE_R, Constants::Particles::TRAIL_LIFE_R, GraphicsHelper::ToXMFloat4(Constants::Particles::TRAIL_COLOUR_R));
 }
 
 DirectX::XMFLOAT4 BulletRState::GetExplodeColor() const
